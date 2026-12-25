@@ -339,7 +339,9 @@ class MicMiniTests {
  var link=stack.GetControlFromPosition(0,3) as LinkLabel;
  repo=link!=null&&link.Links.Count>0&&(string)link.Links[0].LinkData==expected&&(expected.Length==0||link.Text==expected);
  credit=stack.GetControlFromPosition(0,4).Text=="Protocol reference: Hogan (MIT)";
- var close=stack.GetControlFromPosition(0,5) as Button;
+ var upstream=stack.GetControlFromPosition(0,5) as LinkLabel;
+ credit=credit&&upstream!=null&&upstream.Text=="https://github.com/hogancv/dji-mic-mini-monitor"&&(string)upstream.Links[0].LinkData==upstream.Text;
+ var close=stack.GetControlFromPosition(0,6) as Button;
  fit=true;
  foreach(Control c in stack.Controls){if(!stack.ClientRectangle.Contains(c.Bounds)||c.Height<=0)fit=false;}
  fit&=close!=null&&close.Height>=20&&close.Bottom<=stack.Height-4;

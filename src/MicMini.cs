@@ -366,34 +366,39 @@ class PanelMini:Form {
  Form BuildAboutDialog(){
  var dlg=new Form{Text="About DJI Mic Mini Battery",FormBorderStyle=FormBorderStyle.FixedDialog,
  MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false,StartPosition=FormStartPosition.CenterParent,
- AutoScaleMode=AutoScaleMode.Font,Font=new Font("Segoe UI",9f),ClientSize=new Size(350,204),
+ AutoScaleMode=AutoScaleMode.Font,Font=new Font("Segoe UI",9f),ClientSize=new Size(364,232),
  BackColor=Color.FromArgb(19,25,34),ForeColor=Color.White,Icon=appIcon};
  var stack=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16,12,16,12),
- ColumnCount=1,RowCount=6,BackColor=dlg.BackColor};
+ ColumnCount=1,RowCount=7,BackColor=dlg.BackColor};
  stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
- foreach(float h in new float[]{30,24,24,28,30})stack.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
+ foreach(float h in new float[]{30,24,24,28,30,28})stack.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
  stack.RowStyles.Add(new RowStyle(SizeType.Percent,100));
  stack.Controls.Add(new Label{Text="DJI Mic Mini Battery",Font=new Font("Segoe UI",12f,FontStyle.Bold),
  AutoSize=true,ForeColor=Color.White,UseMnemonic=false,Anchor=AnchorStyles.Left},0,0);
  stack.Controls.Add(new Label{Text="Version 1.0",AutoSize=true,ForeColor=muted,Anchor=AnchorStyles.Left},0,1);
  stack.Controls.Add(new Label{Text="By "+AboutAuthor,AutoSize=true,UseMnemonic=false,ForeColor=Color.White,Anchor=AnchorStyles.Left},0,2);
- var link=new LinkLabel{Text=RepositoryUrl.Length==0?"GitHub repository":RepositoryUrl,AutoSize=false,AutoEllipsis=true,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,LinkColor=colors[5],
+ var tip=new ToolTip();dlg.Disposed+=delegate{tip.Dispose();};
+ Func<string,LinkLabel> makeLink=delegate(string url){
+ var link=new LinkLabel{Text=url,AutoSize=false,AutoEllipsis=true,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,LinkColor=colors[5],
  ActiveLinkColor=Color.White,VisitedLinkColor=colors[5],
- LinkBehavior=LinkBehavior.HoverUnderline,AccessibleDescription=RepositoryUrl,UseMnemonic=false};
- var tip=new ToolTip();tip.SetToolTip(link,RepositoryUrl);dlg.Disposed+=delegate{tip.Dispose();};
- link.Links[0].LinkData=RepositoryUrl;
+ LinkBehavior=LinkBehavior.HoverUnderline,AccessibleDescription=url,UseMnemonic=false};
+ tip.SetToolTip(link,url);
+ link.Links[0].LinkData=url;
  link.LinkClicked+=delegate(object sender,LinkLabelLinkClickedEventArgs e){
  Uri uri;
  if(!Uri.TryCreate((string)e.Link.LinkData,UriKind.Absolute,out uri)||uri.Scheme!="https"||!String.Equals(uri.Host,"github.com",StringComparison.OrdinalIgnoreCase))return;
  try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true});}
  catch(Exception){MessageBox.Show(dlg,"Could not open the repository. Open this URL in your browser:\r\n"+uri.AbsoluteUri,"GitHub repository",MessageBoxButtons.OK,MessageBoxIcon.Information);}
  };
- stack.Controls.Add(link,0,3);
+ return link;
+ };
+ stack.Controls.Add(makeLink(RepositoryUrl),0,3);
  stack.Controls.Add(new Label{Text="Protocol reference: Hogan (MIT)",AutoSize=true,ForeColor=muted,
  UseMnemonic=false,Anchor=AnchorStyles.Left},0,4);
+ stack.Controls.Add(makeLink("https://github.com/hogancv/dji-mic-mini-monitor"),0,5);
  var close=new Button{Text="Close",DialogResult=DialogResult.OK,AutoSize=true,FlatStyle=FlatStyle.Flat,
  ForeColor=Color.White,BackColor=Color.FromArgb(32,42,55),Anchor=AnchorStyles.Right};
- close.FlatAppearance.BorderColor=muted;stack.Controls.Add(close,0,5);
+ close.FlatAppearance.BorderColor=muted;stack.Controls.Add(close,0,6);
  Font headerFont=stack.GetControlFromPosition(0,0).Font,dialogFont=dlg.Font;dlg.Disposed+=delegate{headerFont.Dispose();dialogFont.Dispose();};
  dlg.AcceptButton=close;dlg.CancelButton=close;dlg.Controls.Add(stack);
  return dlg;
