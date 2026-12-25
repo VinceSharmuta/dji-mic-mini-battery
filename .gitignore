@@ -1,0 +1,13 @@
+/bin/
+/dist/
+*.exe
+*.dll
+*.pdb
+*.log
+*.zip
+*.bak
+*.user
+*.suo
+.vs/
+Desktop.ini
+Thumbs.db
