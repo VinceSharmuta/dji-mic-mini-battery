@@ -34,7 +34,7 @@ class MicMiniTests {
  static object Field(object x,string name){return F(x.GetType(),name).GetValue(x);}
  static void Pump(int ms){var timer=Stopwatch.StartNew();do{Application.DoEvents();Thread.Sleep(6);}while(timer.ElapsedMilliseconds<ms);Application.DoEvents();}
 
- static readonly Assembly target=Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"DJI_Mic_Mini_Battery_v1.0.0.exe"));
+ static readonly Assembly target=Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"DJI_Mic_Mini_Battery_v1.1.0.exe"));
  static readonly Type panelType=target.GetType("PanelMini",true);
  static int Rank(int v){return (int)panelType.GetMethod("Rank",BindingFlags.Public | BindingFlags.Static).Invoke(null,new object[]{v});}
  static Form NewPanel(EventWaitHandle signal){return (Form)Activator.CreateInstance(panelType,inst,null,new object[]{signal,false},null);}
@@ -47,6 +47,17 @@ class MicMiniTests {
  public R Feed(byte[] b,int c){object result=decoder.GetType().GetMethod("Feed").Invoke(decoder,new object[]{b,c});return result==null?null:new R(result);}}
 
  static void Core(){
+ var alerts=panelType.GetMethod("CriticalAlerts",BindingFlags.NonPublic|BindingFlags.Static);
+ bool[] seen=new bool[2];
+ Func<int,int,bool,int> step=delegate(int x,int y,bool charging){
+ object rr=Activator.CreateInstance(target.GetType("Reading",true),inst,null,new object[]{"test",true},null);
+ var values=(int[])Field(rr,"value");values[0]=x;values[1]=y;((bool[])Field(rr,"charging"))[0]=charging;
+ return (int)alerts.Invoke(null,new object[]{rr,seen});
+ };
+ Check(step(20,-1,false)==0&&step(5,-1,false)==1&&step(5,20,false)==0,"Only first critical reading alerts");
+ Check(step(-1,0,false)==0&&step(5,5,false)==2,"Reconnect does not repeat TX1, TX2 independent");
+ Check(step(20,20,false)==0&&step(5,5,false)==3,"Both critical after recovery");
+ Check(step(55,20,false)==0&&step(5,0,true)==0&&step(5,0,false)==1,"Charging suppresses alert until unplugged");
  byte[] pair=Hex("5576000000000000005b030300000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000a00000000000000000000000000000000000000000000000000020000000000180000000000000000000000000000000000000000000000008b29"), none=Hex("5536000000000000005b0303000000000000000000000000000000000000000000000000000000000000000000000000000000005102"),invalid=Hex("5576000000000000005b03030000000000000000000000000000000000000000000000000000000000000000000000000000000000090000000000040000000000000000000000000000000000000000000000000002000000000004000000000000000000000000000000000000000000000000c3a9"),unknown=Hex("5556000000000000005b0303000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000577d");
  var decoder=new D();var a=new List<byte>{0x99,0x55,0xee};a.AddRange(new ArraySegment<byte>(pair,0,45));Check(decoder.Feed(a.ToArray(),a.Count)==null,"fragment without full frame is ignored");
  a.Clear();a.AddRange(new ArraySegment<byte>(pair,45,pair.Length-45)); var r=decoder.Feed(a.ToArray(),a.Count);
@@ -103,12 +114,12 @@ class MicMiniTests {
  return actual.Contains(tx+state)||actual.Contains(tx+state.Replace("Critical low","Crit low"))||
  actual.Contains(tx+state.Replace("Not connected","Offline"));
  };
- if(actual.Length>63||!actual.StartsWith("DJI Mic Mini Battery v1.0")||actual.Contains("Lower bound")||actual.Contains("Approx.")||
+ if(actual.Length>63||!actual.StartsWith("DJI Mic Mini Battery v1.1")||actual.Contains("Lower bound")||actual.Contains("Approx.")||
  !contains("TX1 ",aExpected)||!contains("TX2 ",bExpected))throw new Exception("Invalid tray tooltip: "+actual+" ("+actual.Length+")");
  checkedCount++;
  }
  Check(checkedCount==162,"all 162 combination and connection-state tooltips fit; no truncation; full title and both TX values/statuses");
- Check(format(85,-1,true)=="DJI Mic Mini Battery v1.0 | TX1 High \u224885% | TX2 Not connected","user's preferred tooltip wording matches exactly");
+ Check(format(85,-1,true)=="DJI Mic Mini Battery v1.1 | TX1 High \u224885% | TX2 Not connected","user's preferred tooltip wording matches exactly");
  Console.WriteLine("Longest generated tray tooltip: "+maxLength+" chars");
  }
  static void DockGeometry(){
@@ -255,12 +266,12 @@ class MicMiniTests {
  float longest=0;foreach(string r in ranges)longest=Math.Max(longest,g.MeasureString(r,rangeFont).Width);
  float charging=g.MeasureString("Charging",normalFont).Width;
  float longestLabel=0;foreach(string label in labels)longestLabel=Math.Max(longestLabel,g.MeasureString(label,stateFont).Width);
- string[] statuses={"Receiver (RX) connected","Receiver (RX) connected; turn on TX","Searching for receiver (RX)...","USB error: UnauthorizedAccessException","USB device list error: 4294967295","MI_06 missing: reconnect USB","Connect receiver (RX) via USB","Reconnect receiver (RX)","WinUSB required: MI_06 (code 28)","MI_06 error: code 9999","WinUSB path missing: MI_06","USB busy or access denied","USB access error: 2147483647","WinUSB error: 2147483647","USB timeout error","Receiver (RX): waiting for data...","Receiver (RX) disconnected","USB read error: 2147483647","Receiver (RX): no data","Receiver (RX): no data; reconnecting..."};
+ string[] statuses={"Receiver (RX) connected","Receiver (RX) connected; turn on TX","Searching for receiver (RX)...","USB access denied","USB device list error: 4294967295","MI_06 missing: reconnect USB","Connect receiver (RX) via USB","Reconnect receiver (RX)","WinUSB required: MI_06 (code 28)","MI_06 error: code 9999","WinUSB path missing: MI_06","USB busy or access denied","USB access error: 2147483647","WinUSB error: 2147483647","USB timeout error","Receiver (RX): waiting for data...","Receiver (RX) disconnected","USB read error: 2147483647","Receiver (RX): no data","Receiver (RX): no data; reconnecting..."};
  float statusMax=0;using(var sf=new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel))foreach(string status in statuses)statusMax=Math.Max(statusMax,g.MeasureString(status,sf).Width);
  
  Console.WriteLine("Measured range max="+longest+" charging="+charging+" label max="+longestLabel+" status max="+statusMax);
  float tx=g.MeasureString("TX 1",rangeFont).Width;Console.WriteLine("TX label width="+tx);Check(98+tx<138&&138+longest<247-4&&24+charging<94,"TX label followed immediately by longest range; charging fits below battery");
- Check(98+longestLabel<247-2&&98+g.MeasureString("Not connected",stateFont).Width<247-2&&98+g.MeasureString("No data",stateFont).Width<247-2 ,"longest English battery label, disconnected label and no data fit compact width"); using(var sf=new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel))using(var format=new StringFormat(StringFormat.GenericDefault)){format.Trimming=StringTrimming.Word;foreach(string status in statuses){int chars,lines;g.MeasureString(status,sf,new SizeF(200,36),format,out chars,out lines);if(chars!=status.Length||lines>2)throw new Exception("long receiver status does not fit: "+status+" chars="+chars+" lines="+lines);}Check(true,"every long receiver state fits in two lines and ends before the About button");}
+ Check(98+longestLabel<247-2&&98+g.MeasureString("Not connected",stateFont).Width<247-2&&98+g.MeasureString("No data",stateFont).Width<247-2 ,"longest English battery label, disconnected label and no data fit compact width"); using(var sf=new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel))using(var format=new StringFormat(StringFormat.GenericDefault)){format.Trimming=StringTrimming.Word;foreach(string status in statuses){int chars,lines;g.MeasureString(status,sf,new SizeF(178,36),format,out chars,out lines);if(chars!=status.Length||lines>2)throw new Exception("long receiver status does not fit: "+status+" chars="+chars+" lines="+lines);}Check(true,"every long receiver state fits in two lines and ends before the About button");}
  }
  var tb=new TITLEBARINFOEX();tb.cb=Marshal.SizeOf(typeof(TITLEBARINFOEX));tb.state=new int[6];tb.buttons=new RECT[6];
  SendMessage(panel.Handle,0x33f,IntPtr.Zero,ref tb);
@@ -294,7 +305,7 @@ class MicMiniTests {
  Pump(440);Form hint=Field(panel,"titleHint") as Form;IntPtr popup=NativeTip(panel);
  Console.WriteLine("TOOLTIP FLAG="+Field(panel,"titleTipVisible")+" HWND="+popup+" label="+(hint==null?"":hint.Text));
  Check((bool)Field(panel,"titleTipVisible")&&popup!=IntPtr.Zero&&hint!=null&&IsWindowVisible(popup),"actual visible nonactivating tooltip-style window appears after hover");
- Check(hint.Text==panel.Text&&hint.Text=="DJI Mic Mini Battery v1.0","normal tooltip contains only complete product and version");
+ Check(hint.Text==panel.Text&&hint.Text=="DJI Mic Mini Battery v1.1","normal tooltip contains only complete product and version");
  RECT r;Check(GetWindowRect(popup,out r),"native tooltip window rectangle available");
  var frame=r.Rect();var work=Screen.FromPoint(at).WorkingArea;Console.WriteLine("Tooltip rect="+frame+" work="+work+" title="+bar);
  Check(frame.Left>=work.Left&&frame.Right<=work.Right&&frame.Top>=work.Top&&frame.Bottom<=bar.Top,"tooltip is above caption and within working area");
@@ -334,7 +345,7 @@ class MicMiniTests {
  saw=dlg.Visible&&dlg.Modal&&dlg.Owner==panel;var stack=dlg.Controls[0] as TableLayoutPanel;
  if(stack!=null){
  name=stack.GetControlFromPosition(0,0).Text=="DJI Mic Mini Battery";
- version=stack.GetControlFromPosition(0,1).Text=="Version 1.0";
+ version=stack.GetControlFromPosition(0,1).Text=="Version 1.1";
  author=stack.GetControlFromPosition(0,2).Text=="By VinceSharmuta";
  var link=stack.GetControlFromPosition(0,3) as LinkLabel;
  repo=link!=null&&link.Links.Count>0&&(string)link.Links[0].LinkData==expected&&(expected.Length==0||link.Text==expected);
@@ -364,7 +375,12 @@ class MicMiniTests {
  Application.EnableVisualStyles();
  using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))
  using(var panel=NewPanel(signal)){
- panel.Show();Pump(100);Check(panel.Text.Contains("DJI Mic Mini Battery")&&panel.Text.Contains("v1.0"),"final product and version in title");CompactLayout(panel);CheckWidth(panel);CaptionTooltip(panel);AboutTests(panel);var mainIcon=panel.Icon;Check(mainIcon!=null&&Object.ReferenceEquals(mainIcon,Field(panel,"appIcon")),"actual window uses its static battery Icon");Check(SendMessage(panel.Handle,0x7f,new IntPtr(0),IntPtr.Zero)!=IntPtr.Zero||SendMessage(panel.Handle,0x7f,new IntPtr(1),IntPtr.Zero)!=IntPtr.Zero,"native window icon assigned");
+ panel.Show();Pump(100);Check(panel.Text.Contains("DJI Mic Mini Battery")&&panel.Text.Contains("v1.1"),"final product and version in title");CompactLayout(panel);CheckWidth(panel);CaptionTooltip(panel);AboutTests(panel);
+ var bell=(Button)Field(panel,"bell");var testAlert=(ToolStripMenuItem)Field(panel,"testAlert");
+ Check(testAlert.Enabled&&bell.Right<=((Button)Field(panel,"aboutButton")).Left,"Bell enabled and next to About");
+ bell.PerformClick();Check(!testAlert.Enabled&&bell.AccessibleName.EndsWith("off"),"Mute disables notifications");
+ bell.PerformClick();Check(testAlert.Enabled&&bell.AccessibleName.EndsWith("on"),"Bell restores notifications");
+ var mainIcon=panel.Icon;Check(mainIcon!=null&&Object.ReferenceEquals(mainIcon,Field(panel,"appIcon")),"actual window uses its static battery Icon");Check(SendMessage(panel.Handle,0x7f,new IntPtr(0),IntPtr.Zero)!=IntPtr.Zero||SendMessage(panel.Handle,0x7f,new IntPtr(1),IntPtr.Zero)!=IntPtr.Zero,"native window icon assigned");
  var tray=(NotifyIcon)Field(panel,"tray");NativeWindow nw=null;
  foreach(FieldInfo f in typeof(NotifyIcon).GetFields(inst)){if(typeof(NativeWindow).IsAssignableFrom(f.FieldType)){nw=(NativeWindow)f.GetValue(tray);if(nw!=null)break;}}
  if(nw==null || nw.Handle==IntPtr.Zero)throw new Exception("No WinForms NotifyIcon native handle");
@@ -406,7 +422,7 @@ class MicMiniTests {
  var ta=(Rectangle)dockArgs[0];F(panelType,"titleHoverPoint").SetValue(panel,new Point(ta.Left+ta.Width/2,ta.Top+ta.Height/2));
  panelType.GetMethod("ShowTitleTooltip",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(panel,null);Pump(70);
  var dockHint=Field(panel,"titleHint") as Form;
- Check(dockHint!=null&&NativeTip(panel)!=IntPtr.Zero&&dockHint.Text=="DJI Mic Mini Battery v1.0","pinned tooltip displays only product and version, without suffix");
+ Check(dockHint!=null&&NativeTip(panel)!=IntPtr.Zero&&dockHint.Text=="DJI Mic Mini Battery v1.1","pinned tooltip displays only product and version, without suffix");
  panelType.GetMethod("CancelTitleTooltip",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(panel,null);Pump(50);
  panel.Location=new Point(work.Left+30,work.Top+30);Pump(100);
  Check(panel.Location==pinned,"docked window cannot be repositioned");
@@ -433,7 +449,7 @@ class MicMiniTests {
  var icon2=tray.Icon;
  ChangeReading(panel,100,100,false);Check((int)Field(panel,"lastIconRank")==5&&(int)Field(panel,"lastIconValue")==100&&!Object.ReferenceEquals(icon2,tray.Icon),"confirmed Full redraws numeric 100");
  ChangeReading(panel,-1,0,false);Check((int)Field(panel,"lastIconRank")==0&&(int)Field(panel,"lastIconValue")==0&&tray.Text.Length<=63&&tray.Text.Contains("DJI Mic Mini Battery")&&tray.Text.Contains("TX1 Not connected")&&tray.Text.Contains("TX2 No data")&&!tray.Text.Contains("Approx."),"unknown readings show question mark, tooltip stays within NotifyIcon limit");
- ChangeReading(panel,85,-1,false);Check((int)Field(panel,"lastIconRank")==4&&(int)Field(panel,"lastIconValue")==85&&tray.Text=="DJI Mic Mini Battery v1.0 | TX1 High \u224885% | TX2 Not connected","one known TX uses exact preferred tray tooltip with absent TX");
+ ChangeReading(panel,85,-1,false);Check((int)Field(panel,"lastIconRank")==4&&(int)Field(panel,"lastIconValue")==85&&tray.Text=="DJI Mic Mini Battery v1.1 | TX1 High \u224885% | TX2 Not connected","one known TX uses exact preferred tray tooltip with absent TX");
  ChangeReading(panel,20,5,false);Check((int)Field(panel,"lastIconRank")==1&&(int)Field(panel,"lastIconValue")==5&&tray.Text.Contains("\u22485%")&&tray.Text.Contains("\u224820%"),"Critical low uses decoded estimate 5, never false zero");
  panel.Hide();dbl();Pump(100);Check(Normal(panel),"tray events still open the window after many icon replacements");Check(Object.ReferenceEquals(mainIcon,panel.Icon)&&!Object.ReferenceEquals(mainIcon,tray.Icon),"application/window icon remains static while tray estimate changes");
  ((ToolStripMenuItem)menu.Items[menu.Items.Count-1]).PerformClick();Pump(70);Check(panel.IsDisposed&&!tray.Visible,"Exit disposes window and removes test tray icon");

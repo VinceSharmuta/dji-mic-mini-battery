@@ -11,8 +11,8 @@ using Microsoft.Win32.SafeHandles;
 [assembly: System.Reflection.AssemblyTitle("DJI Mic Mini Battery")]
 [assembly: System.Reflection.AssemblyProduct("DJI Mic Mini Battery")]
 [assembly: System.Reflection.AssemblyDescription("DJI Mic Mini transmitter battery monitor")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
 
 class Reading {
  public int[] value={-1,-1};
@@ -82,7 +82,7 @@ class Receiver {
  void Loop(){
  while(!stop){
  try{string message=Session();if(!stop)current=new Reading(message);}
- catch(Exception e){if(!stop)current=new Reading("USB error: "+e.GetType().Name);}
+ catch(Exception e){if(!stop)current=new Reading(e is UnauthorizedAccessException?"USB access denied":"USB error: "+e.GetType().Name);}
  if(!stop)Pause(1800);
  }}
  string Session(){
@@ -181,7 +181,64 @@ class Receiver {
  protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);Invalidate();}
  }
 
+sealed class BellButton:Button {
+ public bool Active=true;
+ public BellButton(){
+ FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;Cursor=Cursors.Hand;
+ BackColor=Color.FromArgb(19,25,34);AccessibleRole=AccessibleRole.PushButton;
+ }
+ protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);Invalidate();}
+ protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);Invalidate();}
+ protected override void OnPaint(PaintEventArgs e){
+ Graphics g=e.Graphics;g.Clear(BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
+ var state=g.Save();g.ScaleTransform(Width/20f,Height/20f);
+ Color c=ClientRectangle.Contains(PointToClient(Cursor.Position))?Color.White:
+ Active?Color.FromArgb(89,228,187):Color.FromArgb(153,170,191);
+ using(var p=new Pen(c,1.5f)){
+ p.StartCap=p.EndCap=LineCap.Round;
+ g.DrawLine(p,10,2,10,3);
+ g.DrawArc(p,5,3,10,10,180,180);
+ g.DrawBezier(p,5,8,5,12,4,12,3,14);
+ g.DrawBezier(p,15,8,15,12,16,12,17,14);
+ g.DrawLine(p,3,14,17,14);
+ g.DrawArc(p,8,14,4,4,20,140);
+ if(!Active){
+ using(var gap=new Pen(BackColor,4))g.DrawLine(gap,3,3,17,17);
+ g.DrawLine(p,3,3,17,17);
+ }
+ }
+ g.Restore(state);if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,ClientRectangle);
+ }
+}
 class PanelMini:Form {
+ readonly BellButton bell=new BellButton();
+ readonly ToolTip bellTip=new ToolTip();
+ readonly ToolStripMenuItem testAlert=new ToolStripMenuItem("Test battery notification");
+ readonly string muteFile;
+ void SetBell(bool active){
+ bell.Active=active;testAlert.Enabled=active;
+ bell.AccessibleName="Critical battery notifications: "+(active?"on":"off");
+ bellTip.SetToolTip(bell,bell.AccessibleName+(active?" (click to mute)":" (click to enable)"));
+ bell.Invalidate();
+ }
+ void ToggleBell(object sender,EventArgs args){
+ bool active=!bell.Active;
+ if(muteFile!=null){
+ try{
+ if(active)System.IO.File.Delete(muteFile);
+ else{
+ System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(muteFile));
+ System.IO.File.WriteAllText(muteFile,"muted");
+ }
+ }catch(Exception ex){MessageBox.Show(this,"Could not save notification settings.\r\n"+ex.Message,Text);return;}
+ }
+ SetBell(active);
+ if(active && now!=null){
+ Array.Clear(criticalReported,0,2);
+ int mask=CriticalAlerts(now,criticalReported);
+ if(mask!=0 && tray.Visible)ShowBatteryWarning(mask,false);
+ }
+ }
  [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -231,7 +288,7 @@ class PanelMini:Form {
  static string ApproxPercent(int v){return Rank(v)==0?"?":(v==100?"":"\u2248")+v.ToString(System.Globalization.CultureInfo.InvariantCulture)+"%";}
  static string Tip(int v){return v<0?"Not connected":Rank(v)==0?"No data":names[Rank(v)]+" "+ApproxPercent(v);}
  static string TrayTooltip(Reading reading){
- const string title="DJI Mic Mini Battery v1.0";
+ const string title="DJI Mic Mini Battery v1.1";
  string a=reading.value[0]<0&&!reading.linked?"No data":Tip(reading.value[0]);
  string b=reading.value[1]<0&&!reading.linked?"No data":Tip(reading.value[1]);
  string tip=title+" | TX1 "+a+" | TX2 "+b;
@@ -334,12 +391,15 @@ class PanelMini:Form {
  public PanelMini():this(null,true){}
  internal PanelMini(EventWaitHandle request,bool readReceiver){
  revealRequest=request;
- Text="DJI Mic Mini Battery v1.0";BackColor=Color.FromArgb(19,25,34);DoubleBuffered=true;
+ Text="DJI Mic Mini Battery v1.1";BackColor=Color.FromArgb(19,25,34);DoubleBuffered=true;
  FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=true;normalTitle=Text;appIcon=LoadAppIcon();Icon=appIcon;
  using(var g=CreateGraphics())scale=g.DpiX/96f;
  ClientSize=new Size((int)(254*scale),(int)(185*scale));
  StartPosition=FormStartPosition.Manual;
  var area=Screen.PrimaryScreen.WorkingArea;Location=new Point(area.Right-Width-18,area.Bottom-Height-18);
+ if(readReceiver)muteFile=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DJI Mic Mini Battery","alerts.muted");
+ bell.Location=new Point((int)(204*scale),(int)(5*scale));bell.Size=new Size((int)(20*scale),(int)(20*scale));
+ bell.Click+=ToggleBell;SetBell(!System.IO.File.Exists(muteFile));Controls.Add(bell);
  aboutButton=new AboutInfoButton{Location=new Point((int)(228*scale),(int)(6*scale)),Size=new Size((int)(18*scale),(int)(18*scale))};
  aboutButton.Click+=delegate{ShowAbout();};Controls.Add(aboutButton);
 
@@ -351,6 +411,8 @@ class PanelMini:Form {
  menu.Items.Add("Exit",null,delegate{quitting=true;Close();});
  titleHover.Interval=500;titleHover.Tick+=delegate{titleHover.Stop();ShowTitleTooltip();};
  titleAutoHide.Interval=5000;titleAutoHide.Tick+=delegate{CancelTitleTooltip();};
+ testAlert.Click+=delegate{ShowBatteryWarning(1,true);};menu.Items.Insert(menu.Items.Count-1,testAlert);
+ tray.BalloonTipClicked+=delegate{QueueReveal();};
  tray.ContextMenuStrip=menu;
  tray.MouseUp+=TrayOpen;
  tray.MouseClick+=TrayOpen;
@@ -375,7 +437,7 @@ class PanelMini:Form {
  stack.RowStyles.Add(new RowStyle(SizeType.Percent,100));
  stack.Controls.Add(new Label{Text="DJI Mic Mini Battery",Font=new Font("Segoe UI",12f,FontStyle.Bold),
  AutoSize=true,ForeColor=Color.White,UseMnemonic=false,Anchor=AnchorStyles.Left},0,0);
- stack.Controls.Add(new Label{Text="Version 1.0",AutoSize=true,ForeColor=muted,Anchor=AnchorStyles.Left},0,1);
+ stack.Controls.Add(new Label{Text="Version 1.1",AutoSize=true,ForeColor=muted,Anchor=AnchorStyles.Left},0,1);
  stack.Controls.Add(new Label{Text="By "+AboutAuthor,AutoSize=true,UseMnemonic=false,ForeColor=Color.White,Anchor=AnchorStyles.Left},0,2);
  var tip=new ToolTip();dlg.Disposed+=delegate{tip.Dispose();};
  Func<string,LinkLabel> makeLink=delegate(string url){
@@ -569,16 +631,39 @@ class PanelMini:Form {
  base.OnFormClosing(e);
  }
  protected override void Dispose(bool disposing){
- if(disposing && !cleaned){cleaned=true;quitting=true;clock.Stop();CancelTitleTooltip();titleHover.Dispose();titleAutoHide.Dispose();
+ if(disposing && !cleaned){cleaned=true;quitting=true;clock.Stop();CancelTitleTooltip();titleHover.Dispose();titleAutoHide.Dispose();bellTip.Dispose();
  tray.Visible=false;tray.Dispose();menu.Dispose();clock.Dispose();rx.Stop();
  Icon=null;if(appIcon!=null){appIcon.Dispose();appIcon=null;}if(owned!=null){owned.Dispose();owned=null;}}
  base.Dispose(disposing);
+ }
+ readonly bool[] criticalReported=new bool[2];
+ internal static int CriticalAlerts(Reading reading,bool[] reported){
+ int alerts=0;
+ if(!reading.linked)return 0;
+ for(int i=0;i<2;i++){
+ int rank=Rank(reading.value[i]);
+ if(rank==0)continue; // A lost signal is not a recharge.
+ if(rank>1){reported[i]=false;continue;}
+ if(reported[i]||reading.charging[i])continue;
+ reported[i]=true;
+ alerts|=1<<i;
+ }
+ return alerts;
+ }
+ void ShowBatteryWarning(int mask,bool test){
+ if(!bell.Active)return;
+ string tx=mask==3?"TX 1 and TX 2":mask==1?"TX 1":"TX 2";
+ string title=(test?"TEST - ":"")+"DJI Mic Mini Battery";
+ string message=tx+ " \u2014 Critical low ("+ApproxPercent(5)+"). "+(test?"This is a test.":mask==3?"Charge both microphones.":"Charge the microphone.");
+ tray.ShowBalloonTip(10000,title,message,ToolTipIcon.Warning);
  }
  void RefreshState(){
  var v=rx.current;
  if(now!=null&&now.info==v.info&&now.linked==v.linked&&now.value[0]==v.value[0]&&now.value[1]==v.value[1]&&now.charging[0]==v.charging[0]&&now.charging[1]==v.charging[1])return;
  now=v;Invalidate();
  tray.Text=TrayTooltip(v);
+ int alerts=CriticalAlerts(v,criticalReported);
+ if(alerts!=0 && tray.Visible)ShowBatteryWarning(alerts,false);
  int rank=Rank(v.Min),iconValue=rank==0?0:v.Min;
  if(iconValue==lastIconValue)return;
  using(var bmp=BuildTrayBitmap(iconValue)){
@@ -597,7 +682,7 @@ class PanelMini:Form {
  using(var brush=new SolidBrush(muted))
  using(var format=new StringFormat(StringFormat.GenericDefault)){
  format.Trimming=StringTrimming.Word;
- g.DrawString(status,font,brush,new RectangleF(24,10,200,36),format);
+ g.DrawString(status,font,brush,new RectangleF(24,10,178,36),format);
  }
  }
  protected override void OnPaint(PaintEventArgs e){

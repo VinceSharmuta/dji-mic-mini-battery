@@ -17,9 +17,17 @@ Only one matching USB receiver has been hardware-tested so far; compatibility wi
 1. Use Windows 10 or 11 (x64) with .NET Framework 4.8 or later 4.x installed. Windows 10 x64 was used for development and hardware verification; Windows 11 is an intended target, not separately hardware-tested.
 2. Connect the receiver directly to the PC by USB and switch the transmitters on.
 3. Verify that only the receiver's vendor-specific interface, `USB\VID_2CA3&PID_4011&MI_06`, uses Microsoft's built-in WinUSB. See [Driver setup](#driver-setup) below if the app reports a WinUSB or missing-interface error.
-4. Extract the release ZIP and launch `DJI_Mic_Mini_Battery_v1.0.0.exe`. Keep `THIRD_PARTY_NOTICES.txt` with distributed copies.
+4. Extract the release ZIP and launch `DJI_Mic_Mini_Battery_v1.1.0.exe`. Keep `THIRD_PARTY_NOTICES.txt` with distributed copies.
 
 Normal use does not require the official DJI application, Python, a separate service, a network connection or a bundled third-party driver. The monitor is read-only with respect to the receiver's settings. The executable is unsigned; verify its SHA-256 against the release checksum and use your organization's usual software-security policy. Do not disable Defender, SmartScreen, Secure Boot or driver-signature enforcement.
+
+## Critical battery notifications
+
+The bell next to the information button turns Windows notifications on or off. A crossed-out bell means alerts are muted. The app remembers this setting in the current Windows profile.
+
+With alerts enabled, right-click the tray icon and select **Test battery notification**. A real warning shows the transmitter and its estimated charge, for example **TX 1 — Critical low (≈5%)**. Click the notification to open the panel. If no banner appears, check Windows notification settings and Focus Assist.
+
+The monitor tracks each transmitter separately. It skips charging and unknown readings. A higher battery reading resets the warning for that transmitter. Starting the app or turning alerts back on while a microphone is critically low can trigger a new warning.
 
 ## Using the monitor
 
@@ -65,7 +73,7 @@ From the extracted source package or repository root on Windows x64, run PowerSh
 
 The build uses the in-box .NET Framework C# compiler, System.Windows.Forms, System.Drawing and Windows system libraries. It embeds `assets/BatteryLogo.ico` as both the executable icon and managed resource. No NuGet, Python or Internet download is needed. The executable and notices are produced in `bin/`.
 
-The optional tests use synthetic, checksum-valid status frames and an isolated Windows desktop with the real WinForms controls. They exercise fragmented/corrupt/multi-TX decoding, all seven battery codes, unknown/disconnected states, text and icon bounds, tray input handling, docking, title hover, and the About dialog. They do not open the real USB receiver, do not click the GitHub link and do not test physical Explorer tray clicks. A logged machine may have a different count of monitor-dependent assertions. The legacy compiler is not deterministic; rebuilding the same code can generate a different MVID and PE timestamp. The published SHA-256 identifies the exact distributed binary, not every local rebuild.
+The optional tests use synthetic, checksum-valid status frames and an isolated Windows desktop with the real WinForms controls. They exercise fragmented/corrupt/multi-TX decoding, all seven battery codes, unknown/disconnected states, text and icon bounds, tray input handling, docking, title hover, critical battery warnings, the mute control, and the About dialog. They do not open the real USB receiver, do not click the GitHub link and do not test physical Explorer tray clicks. A logged machine may have a different count of monitor-dependent assertions. The legacy compiler is not deterministic; rebuilding the same code can generate a different MVID and PE timestamp. The published SHA-256 identifies the exact distributed binary, not every local rebuild.
 
 ## Attribution and licensing
 
@@ -75,7 +83,7 @@ Repository: https://github.com/VinceSharmuta/dji-mic-mini-battery (access requir
 
 The device protocol decoder draws on [DJI Mic Mini Monitor](https://github.com/hogancv/dji-mic-mini-monitor) by Hogan, licensed under MIT. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for the full copyright and license text. This repository does not include that project's Python source, installer, binary, or artwork.
 
-DJI and DJI Mic Mini are trademarks of their respective owner. This is an independent utility and is not affiliated with or endorsed by DJI. No project-wide license is declared for this private release; the upstream MIT notice continues to apply to the adapted portions.
+DJI and DJI Mic Mini are trademarks of their respective owner. This is an independent utility and is not affiliated with or endorsed by DJI. No project-wide license is declared for this release. The upstream MIT notice continues to apply to the adapted portions.
 
 ## Troubleshooting
 

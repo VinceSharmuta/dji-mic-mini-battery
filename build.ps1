@@ -11,7 +11,7 @@ $bin = Join-Path $PSScriptRoot 'bin'
 New-Item -ItemType Directory -Path $bin -Force | Out-Null
 $source = Join-Path $PSScriptRoot 'src\MicMini.cs'
 $icon = Join-Path $PSScriptRoot 'assets\BatteryLogo.ico'
-$exe = Join-Path $bin 'DJI_Mic_Mini_Battery_v1.0.0.exe'
+$exe = Join-Path $bin 'DJI_Mic_Mini_Battery_v1.1.0.exe'
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ /warn:4 /warnaserror+ /codepage:65001 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/win32icon:$icon" "/resource:$icon,MicMini.BatteryLogo.ico" "/out:$exe" $source
 if ($LASTEXITCODE -ne 0) { throw "Build failed: $LASTEXITCODE" }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'THIRD_PARTY_NOTICES.txt') -Destination $bin -Force

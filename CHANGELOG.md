@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — Critical battery notifications
+
+- Windows now warns you when a transmitter reaches **Critical low** (approximately 5%). The alert identifies TX 1 or TX 2. If both reach the threshold together, you get one notification.
+- Click the **bell** next to the information button to mute or enable alerts. Notifications are on by default, and your choice is saved across restarts.
+- Right-click the tray icon and choose **Test battery notification** to preview an alert. Click a notification to open the monitor.
+- Charging transmitters and missing readings do not trigger warnings. Repeated readings at the same critical level do not generate more alerts.
+- The receiver status area now fits beside the bell, with a shorter USB access error message.
+
 ## 1.0.0 — Initial release
 
 - Compact English-language Windows notification-area battery monitor for up to two transmitters.
